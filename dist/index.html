@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Defend Blackthorn Keep through three nights of siege.">
+<title>Blackthorn Keep</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="game.js"></script>
+</head>
+<body>
+<main>
+<header><div class="crest">♜</div><div><h1>Blackthorn Keep</h1><p>THE THREE NIGHTS OF SIEGE</p></div><button id="pause" class="small" disabled>Ⅱ &nbsp; Pause</button></header>
+<nav aria-label="Siege stages" id="stages"></nav>
+<section id="battlefield" class="field" aria-label="Battlefield">
+<canvas id="battle" width="1200" height="465"></canvas>
+<div class="hud"><div><span>CASTLE HEALTH</span><strong id="hp">100 / 100</strong><div class="bar"><i id="health"></i></div></div><div class="progress"><span id="stage">STAGE I</span><strong id="wave">Awaiting siege</strong></div><div class="gold"><span title="Earn 1 coin every 5 seconds during battle">TREASURY</span><strong id="gold">◉ 100</strong></div></div>
+<div id="boss" hidden><div><strong id="boss-name"></strong><span id="boss-value"></span></div><div class="bar"><i id="boss-health"></i></div></div>
+<div id="overlay"><div id="sigil">✧</div><p id="eyebrow">STAGE I · GOBLINS</p><h2 id="headline">The Goblin Raid</h2><p id="intro">Green-skinned raiders spill out of the woods.<br>Recruit your defenders and hold the gate.</p><button id="start" class="primary">Begin Siege</button></div>
+<div class="fieldfoot"><span id="status" role="status">Towers fire automatically</span><span id="remaining">Prepare your defenses</span></div>
+</section>
+<section class="market" aria-label="Reinforcements">
+<div class="markethead"><div role="group" aria-label="Reinforcements"><button id="troops" class="tab active" aria-pressed="true">⚔ &nbsp; Buy Troops</button><button id="skills" class="tab" aria-pressed="false" hidden>✦ &nbsp; Skills</button></div><button id="shop-continue" class="primary" hidden>Continue</button></div>
+<div id="inventory" hidden></div>
+<section id="shop-panel" aria-label="Shop" hidden>
+<div class="supply-title"><h3>Shop</h3><p>Purchased spells go to your item stash.</p></div>
+<section id="training" aria-label="Upgrades" hidden>
+<div class="supply-title"><h3>Upgrades</h3></div>
+<article class="card"><span class="icon" aria-hidden="true">⚔</span><div><h3>Combat Training</h3><p id="training-rank"></p><p>Each rank adds 10% to the attack damage of current and future recruits, including area damage.</p></div><button id="upgrade" class="price">Upgrade</button></article>
+</section>
+<div id="supplies"></div>
+<section id="traps" aria-labelledby="traps-title">
+<div class="supply-title"><h3 id="traps-title">Traps</h3><p id="trap-slots"></p></div>
+<article class="card"><span class="icon" aria-hidden="true">▴▴▴</span><div><h3>Spike Cantrip</h3><p id="spike-details"></p></div><button id="buy-spikes" class="price"></button></article>
+</section>
+</section>
+<div id="cards"></div>
+</section>
+<footer><span>✦</span> Hold the gate. Survive all three stages. <span>✦</span></footer>
+</main>
+<div id="loot-popup" role="status" hidden><span id="loot-icon" aria-hidden="true"></span><strong id="loot-label"></strong></div>
+</body>
+</html>
