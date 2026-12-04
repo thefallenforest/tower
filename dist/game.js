@@ -50,7 +50,7 @@ const troopTypes = [
   { name:'White Mage', icon:'✚', description:'Follows the frontline and heals wounded troops.', cost:50, heal:20, rate:1.9, range:115, hp:52, move:91, color:'#eee5d4' },
   { name:'Rogue', icon:'†', description:'Hits hard, has 24 health, and dodges 25% of attacks.', cost:35, damage:32, rate:.65, range:29, hp:24, dodge:.25, move:112, color:'#b18be1' },
   { name:'Bard', antiAir:true, icon:'♫', description:'Marches out, deals 4 area damage, and boosts nearby allies’ attack speed by 20%.', cost:55, damage:4, rate:1.35, range:82, splash:4, radius:60, aura:150, hp:62, move:76, color:'#efbd75' },
-  { name:'Dragoon', antiAir:true, icon:'↘', description:'Throws a spear for 68 damage every 4.6s. Vulnerable to Archers, Mages, Bards, Dragoons, and tower archers.', cost:95, damage:68, rate:4.6, range:155, airborne:true, hp:70, move:50, color:'#93ddf7' }
+  { name:'Dragoon', antiAir:true, icon:'↘', description:'Throws a spear for 68 damage every 4.6s. Vulnerable to anti-air attacks and damaging items.', cost:95, damage:68, rate:4.6, range:155, airborne:true, hp:70, move:50, color:'#93ddf7' }
 ];
 function loadSprite(name){
   const image=new Image();
@@ -72,11 +72,12 @@ const enemySprites=new Map();
     enemySprites.set(profile,loadSprite(`${faction}-${profile.art}`));
   });
 });
+const consumableDamage={antiAir:true};
 const shopItems = [
   { name:'Mending Draught', icon:'♦', description:'Restores 25 castle health.', cost:40, use:() => { game.hp = Math.min(100,game.hp+25); }, available:() => game.hp < 100 },
   { name:'Ironbark Tonic', icon:'⬟', description:'Halves castle damage for 12s.', cost:30, use:() => { game.ward=12; }, available:() => game.ward === 0 },
   { name:'Fury Elixir', icon:'✦', description:'Boosts allied damage by 50% for 12s.', cost:35, use:() => { game.fury=12; }, available:() => game.fury === 0 },
-  { name:'Emberfall', icon:'♨', description:'Deals 36 damage to every ground enemy.', cost:50, color:'#ff865a', use:() => game.enemies.filter(enemy=>!enemy.profile.airborne).forEach(enemy => { hit(enemy,36); burst(enemy.x,enemy.y-15,'#ff865a'); }) },
+  { name:'Emberfall', icon:'♨', description:'Deals 36 damage to every enemy, including flying Dragoons.', cost:50, color:'#ff865a', use:() => game.enemies.forEach(enemy => { hit(enemy,36,consumableDamage); burst(enemy.x,enemy.y-15,'#ff865a'); }) },
   { name:'Winter’s Grasp', icon:'❄', description:'Freezes all enemies for 6s.', cost:35, color:'#8adcff', use:() => { game.frost=6; game.enemies.forEach(enemy => burst(enemy.x,enemy.y-15,'#8adcff')); } },
   { name:'Dread Pulse', icon:'◈', description:'Knocks every enemy back.', cost:30, color:'#e499ff', use:() => game.enemies.forEach(enemy => { enemy.x+=180; burst(enemy.x,enemy.y-15,'#e499ff'); }) }
 ];
