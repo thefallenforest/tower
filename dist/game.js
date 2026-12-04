@@ -51,14 +51,16 @@ const troopTypes = [
   { name:'White Mage', icon:'✚', description:'Follows the frontline and heals wounded troops.', cost:50, heal:20, rate:1.9, range:115, hp:52, move:91, color:'#eee5d4' },
   { name:'Rogue', melee:true, icon:'†', description:'Hits hard, has 24 health, and dodges 25% of attacks.', cost:35, damage:32, rate:.65, range:29, hp:24, dodge:.25, move:112, color:'#b18be1' },
   { name:'Bard', antiAir:true, icon:'♫', description:'Marches out, deals 4 area damage, and boosts nearby allies’ attack speed by 20%.', cost:55, damage:4, rate:1.35, range:82, splash:4, radius:60, aura:150, hp:62, move:76, color:'#efbd75' },
-  { name:'Dragoon', antiAir:true, icon:'↘', description:'Throws a spear for 68 damage every 4.6s. Takes half damage from ground melee attacks.', cost:95, damage:68, rate:4.6, range:155, airborne:true, hp:70, move:50, color:'#93ddf7' }
+  { name:'Dragoon', antiAir:true, icon:'↘', description:'Throws a spear for 68 damage every 4.6s. Takes half damage from ground melee attacks.', cost:95, damage:68, rate:4.6, range:155, airborne:true, hp:70, move:50, color:'#93ddf7' },
+  { name:'Cavalry', melee:true, mounted:true, description:'Mounted frontline fighter with 165 health and 26 melee damage.', cost:85, damage:26, rate:.9, range:34, hp:165, move:102, color:'#afcbf8' },
+  { name:'Marksman', antiAir:true, volley:true, description:'Advances on foot and shoots up to two enemies for 13 damage each. Has 35 health.', cost:60, damage:13, rate:1.35, range:170, hp:35, move:86, color:'#aadcd2' }
 ];
 function loadSprite(name){
   const image=new Image();
   image.src=`sprites/${name}.png`;
   return image;
 }
-const recruitSprites=['soldier','archer','mage','white-mage','rogue','bard','dragoon'].map(loadSprite);
+const recruitSprites=['soldier','archer','mage','white-mage','rogue','bard','dragoon','cavalry','marksman'].map(loadSprite);
 const enemySprites=new Map();
 [
   ['goblin','bow-raider','war-captain','goblin-chieftain'],
@@ -334,11 +336,11 @@ function shoot(x,y,enemy,color,fireball=false,spear=false){
   const duration=fireball ? .42 : spear ? .30 : .22;
   game.shots.push({x,y,toX:enemy.x,toY:enemy.y-18*(enemy.profile?.scale||1),color,life:duration,duration,fireball,spear});
 }
-function nearest(x,range,attacker){
+function nearest(x,range,attacker,exclude){
   let target;
   for(const enemy of game.enemies){
     const distance=Math.abs(enemy.x-x);
-    if(enemy.hp>0&&distance<=range&&damageMultiplier(attacker,enemy.profile)){target=enemy;range=distance;}
+    if(enemy!==exclude&&enemy.hp>0&&distance<=range&&damageMultiplier(attacker,enemy.profile)){target=enemy;range=distance;}
   }
   return target;
 }
@@ -439,7 +441,15 @@ function update(dt){
     }
     const target=nearest(ally.x,type.range,type);
     if(target&&ally.cooldown<=0){
-      if(type.airborne)shoot(ally.x,ally.y-20,target,type.color,false,true);
+      if(type.volley){
+        const second=nearest(ally.x,type.range,type,target);
+        shoot(ally.x,ally.y-23,target,type.color);
+        if(second){
+          shoot(ally.x,ally.y-19,second,type.color);
+          hit(second,type.damage*recruitPower,type);
+        }
+      }
+      else if(type.airborne)shoot(ally.x,ally.y-20,target,type.color,false,true);
       else if(type.aura)burst(target.x,target.y-21,type.color,'♫');
       else if(type.move)burst(target.x,target.y-21,'#ffdaac');
       else shoot(ally.x,ally.y-25,target,type.color,type.fireball);
@@ -677,7 +687,7 @@ function drawRecruit(ally){
     sprite(ally.x,ally.y,type.color,type.name.toLowerCase(),ratio,moving);
     return;
   }
-  const height=type.airborne?66:49;
+  const height=type.airborne?66:type.mounted?61:49;
   const fieldRatio=canvas.clientWidth*canvas.height/(canvas.clientHeight*canvas.width);
   const correction=fieldRatio>0&&fieldRatio<.8?Math.min(2,.8/fieldRatio):1;
   const width=Math.round(height*art.naturalWidth/art.naturalHeight*correction);
