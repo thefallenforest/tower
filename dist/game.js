@@ -60,7 +60,7 @@ function loadSprite(name){
   image.src=`sprites/${name}.png`;
   return image;
 }
-const recruitSprites=['soldier','archer','mage','white-mage','rogue','bard','dragoon','cavalry','marksman'].map(loadSprite);
+const recruitSprites=['soldier','archer','mage','white-mage','rogue','bard','dragoon','cavalry','marksman-twin-crossbow'].map(loadSprite);
 const enemySprites=new Map();
 [
   ['goblin','bow-raider','war-captain','goblin-chieftain'],
