@@ -7,9 +7,9 @@ const stages = [
   { roman:'III', enemy:'Death Knights', title:'The Black Vanguard', intro:'The Death Knight Host has reached Blackthorn. Spend your last reserves and hold the line.', waves:[9,12,16], hp:76, speed:51, damage:7.15, reward:17, color:'#90799f' }
 ];
 const rangedEnemies = [
-  { ...stages[0], name:'Goblin Bow Raider', range:145, rate:2.1, shotColor:'#ffc571' },
-  { ...stages[1], name:'Skeleton Bone Archer', range:185, rate:2.25, shotColor:'#e4dfcd' },
-  { ...stages[2], name:'Death Knight Crossbowman', range:220, rate:2.5, shotColor:'#e0a2ff' }
+  { ...stages[0], name:'Goblin Bow Raider', antiAir:true, range:145, rate:2.1, shotColor:'#ffc571' },
+  { ...stages[1], name:'Skeleton Bone Archer', antiAir:true, range:185, rate:2.25, shotColor:'#e4dfcd' },
+  { ...stages[2], name:'Death Knight Crossbowman', antiAir:true, range:220, rate:2.5, shotColor:'#e0a2ff' }
 ];
 const bosses = [
   [
@@ -26,11 +26,11 @@ const bosses = [
   ]
 ];
 const enemyClassTypes=[
-  { name:'Warlock', art:'warlock', range:215, rate:3.4, damageScale:1.15, radius:60, fireball:true, shotColor:'#ff895b' },
+  { name:'Warlock', antiAir:true, art:'warlock', range:215, rate:3.4, damageScale:1.15, radius:60, fireball:true, shotColor:'#ff895b' },
   { name:'Bone Priest', art:'priest', heal:.18, range:120, rate:3.1 },
   { name:'Assassin', art:'assassin', hpScale:.55, speedScale:1.28, damageScale:1.45, dodge:.25, rate:1.3 },
-  { name:'War Bard', art:'bard', damageScale:.55, aura:145, radius:66, rate:1.6 },
-  { name:'Dread Dragoon', art:'dragoon', airborne:true, range:160, rate:4.3, damageScale:1.8, speedScale:.68, spear:true, shotColor:'#dad0ff' }
+  { name:'War Bard', antiAir:true, art:'bard', damageScale:.55, aura:145, radius:66, rate:1.6 },
+  { name:'Dread Dragoon', antiAir:true, art:'dragoon', airborne:true, range:160, rate:4.3, damageScale:1.8, speedScale:.68, spear:true, shotColor:'#dad0ff' }
 ];
 const enemyRosters=stages.map((stage,index)=>[
   stage,
@@ -45,12 +45,12 @@ const enemyRosters=stages.map((stage,index)=>[
 ]);
 const troopTypes = [
   { name:'Soldier', icon:'⚔', description:'Marches out to fight in melee.', cost:30, damage:13, rate:.72, range:29, hp:90, move:84, color:'#d8a465' },
-  { name:'Archer', icon:'➶', description:'Fires quick, light arrows from the ramparts.', cost:45, damage:3, rate:.82, range:385, color:'#a3ba75' },
-  { name:'Mage', icon:'✷', description:'Hurls slow, long-range fireballs from the castle base.', cost:65, damage:19, rate:3.6, range:740, splash:7, radius:52, fireball:true, color:'#ff9c56' },
+  { name:'Archer', antiAir:true, icon:'➶', description:'Fires quick, light arrows from the ramparts.', cost:45, damage:3, rate:.82, range:385, color:'#a3ba75' },
+  { name:'Mage', antiAir:true, icon:'✷', description:'Hurls slow, long-range fireballs from the castle base.', cost:65, damage:19, rate:3.6, range:740, splash:7, radius:52, fireball:true, color:'#ff9c56' },
   { name:'White Mage', icon:'✚', description:'Follows the frontline and heals wounded troops.', cost:50, heal:20, rate:1.9, range:115, hp:52, move:91, color:'#eee5d4' },
   { name:'Rogue', icon:'†', description:'Hits hard, has 24 health, and dodges 25% of attacks.', cost:35, damage:32, rate:.65, range:29, hp:24, dodge:.25, move:112, color:'#b18be1' },
-  { name:'Bard', icon:'♫', description:'Marches out, deals 4 area damage, and boosts nearby allies’ attack speed by 20%.', cost:55, damage:4, rate:1.35, range:82, splash:4, radius:60, aura:150, hp:62, move:76, color:'#efbd75' },
-  { name:'Dragoon', icon:'↘', description:'Flies slowly and throws a spear for 68 damage to one enemy every 4.6s.', cost:95, damage:68, rate:4.6, range:155, airborne:true, hp:70, move:50, color:'#93ddf7' }
+  { name:'Bard', antiAir:true, icon:'♫', description:'Marches out, deals 4 area damage, and boosts nearby allies’ attack speed by 20%.', cost:55, damage:4, rate:1.35, range:82, splash:4, radius:60, aura:150, hp:62, move:76, color:'#efbd75' },
+  { name:'Dragoon', antiAir:true, icon:'↘', description:'Throws a spear for 68 damage every 4.6s. Vulnerable to Archers, Mages, Bards, Dragoons, and tower archers.', cost:95, damage:68, rate:4.6, range:155, airborne:true, hp:70, move:50, color:'#93ddf7' }
 ];
 function loadSprite(name){
   const image=new Image();
@@ -76,7 +76,7 @@ const shopItems = [
   { name:'Mending Draught', icon:'♦', description:'Restores 25 castle health.', cost:40, use:() => { game.hp = Math.min(100,game.hp+25); }, available:() => game.hp < 100 },
   { name:'Ironbark Tonic', icon:'⬟', description:'Halves castle damage for 12s.', cost:30, use:() => { game.ward=12; }, available:() => game.ward === 0 },
   { name:'Fury Elixir', icon:'✦', description:'Boosts allied damage by 50% for 12s.', cost:35, use:() => { game.fury=12; }, available:() => game.fury === 0 },
-  { name:'Emberfall', icon:'♨', description:'Deals 36 damage to every enemy.', cost:50, color:'#ff865a', use:() => game.enemies.forEach(enemy => { hit(enemy,36); burst(enemy.x,enemy.y-15,'#ff865a'); }) },
+  { name:'Emberfall', icon:'♨', description:'Deals 36 damage to every ground enemy.', cost:50, color:'#ff865a', use:() => game.enemies.filter(enemy=>!enemy.profile.airborne).forEach(enemy => { hit(enemy,36); burst(enemy.x,enemy.y-15,'#ff865a'); }) },
   { name:'Winter’s Grasp', icon:'❄', description:'Freezes all enemies for 6s.', cost:35, color:'#8adcff', use:() => { game.frost=6; game.enemies.forEach(enemy => burst(enemy.x,enemy.y-15,'#8adcff')); } },
   { name:'Dread Pulse', icon:'◈', description:'Knocks every enemy back.', cost:30, color:'#e499ff', use:() => game.enemies.forEach(enemy => { enemy.x+=180; burst(enemy.x,enemy.y-15,'#e499ff'); }) }
 ];
@@ -296,8 +296,12 @@ function showLoot(item){
   clearTimeout(lootTimer);
   lootTimer=setTimeout(()=>{popup.hidden=true;},1600);
 }
-function hit(enemy,damage){
-  if(enemy.hp<=0||dodges(enemy,enemy.profile.dodge))return;
+function canDamage(attacker,target){
+  return !target.airborne||Boolean(attacker?.antiAir);
+}
+const towerArcher={antiAir:true};
+function hit(enemy,damage,attacker){
+  if(enemy.hp<=0||!canDamage(attacker,enemy.profile)||dodges(enemy,enemy.profile.dodge))return;
   enemy.hp-=damage;
   enemy.flash=.13;
   if(enemy.hp<=0){
@@ -321,11 +325,11 @@ function shoot(x,y,enemy,color,fireball=false,spear=false){
   const duration=fireball ? .42 : spear ? .30 : .22;
   game.shots.push({x,y,toX:enemy.x,toY:enemy.y-18*(enemy.profile?.scale||1),color,life:duration,duration,fireball,spear});
 }
-function nearest(x,range,allowAirborne=true){
+function nearest(x,range,attacker){
   let target;
   for(const enemy of game.enemies){
     const distance=Math.abs(enemy.x-x);
-    if(enemy.hp>0&&distance<=range&&(allowAirborne||!enemy.profile.airborne)){target=enemy;range=distance;}
+    if(enemy.hp>0&&distance<=range&&canDamage(attacker,enemy.profile)){target=enemy;range=distance;}
   }
   return target;
 }
@@ -375,8 +379,9 @@ function healEnemyAllies(healer){
   burst(target.x,target.y-14,'#9ada91',`+${amount} HP`);
   healer.cooldown=profile.rate;
 }
-function damageDefender(ally,damage){
-  if(!dodges(ally,troopTypes[ally.type].dodge))ally.hp-=damage;
+function damageDefender(ally,damage,attacker){
+  const target=troopTypes[ally.type];
+  if(canDamage(attacker,target)&&!dodges(ally,target.dodge))ally.hp-=damage;
 }
 function triggerSpikes(enemy,previousX){
   if(enemy.profile.airborne)return;
@@ -407,11 +412,11 @@ function update(dt){
     }
   }
   const power=game.fury>0?1.5:1;
-  const towerTarget=nearest(gate,330);
+  const towerTarget=nearest(gate,330,towerArcher);
   if(towerTarget&&game.tower===0){
     const tower=game.towerSide++%2===0?[255,175]:[84,104];
     shoot(...tower,towerTarget,'#ffd99b');
-    hit(towerTarget,5*power);
+    hit(towerTarget,5*power,towerArcher);
     game.tower=.7;
   }
   const recruitPower=power*(1+game.training*.1);
@@ -422,23 +427,22 @@ function update(dt){
       healAllies(ally,type,dt);
       continue;
     }
-    const canHitAir=!type.move||type.airborne;
-    const target=nearest(ally.x,type.range,canHitAir);
+    const target=nearest(ally.x,type.range,type);
     if(target&&ally.cooldown<=0){
       if(type.airborne)shoot(ally.x,ally.y-20,target,type.color,false,true);
       else if(type.aura)burst(target.x,target.y-21,type.color,'♫');
       else if(type.move)burst(target.x,target.y-21,'#ffdaac');
       else shoot(ally.x,ally.y-25,target,type.color,type.fireball);
-      hit(target,type.damage*recruitPower);
+      hit(target,type.damage*recruitPower,type);
       if(type.splash){
         for(const enemy of game.enemies){
-          if(enemy!==target&&Math.hypot(enemy.x-target.x,enemy.y-target.y)<type.radius)hit(enemy,type.splash*recruitPower);
+          if(enemy!==target&&Math.hypot(enemy.x-target.x,enemy.y-target.y)<type.radius)hit(enemy,type.splash*recruitPower,type);
         }
       }
       ally.cooldown=type.rate;
     }
     if(type.move&&!target){
-      const front=nearest(ally.x,Infinity,canHitAir);
+      const front=nearest(ally.x,Infinity,type);
       if(front)walk(ally,front.x,type.move,dt);
     }
   }
@@ -455,24 +459,27 @@ function update(dt){
     }else{
       const defender=game.allies.find(ally=>{
         const troop=troopTypes[ally.type];
-        if(!troop.move||ally.hp<=0)return false;
+        if(!troop.move||ally.hp<=0||!canDamage(enemy.profile,troop))return false;
         const distance=Math.abs(enemy.x-ally.x);
         if(airborne)return distance<=range;
-        if(troop.airborne)return Boolean(range)&&Math.hypot(distance,enemy.y-ally.y)<=range;
+        if(troop.airborne)return range?Math.hypot(distance,enemy.y-ally.y)<=range:distance<=radius;
         return distance<(range?range*.6:24);
       });
       if(defender||enemy.x<=stop){
         if(enemy.cooldown<=0){
           const target=defender||{x:gate,y:ground};
           if(range)shoot(enemy.x,enemy.y-23,target,shotColor,fireball,spear);
-          if(defender)damageDefender(defender,damage*(range?2:4));
+          if(defender){
+            if(enemy.profile.aura)burst(defender.x,defender.y-21,'#dba569','♫');
+            damageDefender(defender,damage*(range?2:4),enemy.profile);
+          }
           else{
             game.hp=Math.max(0,game.hp-damage*(game.ward>0 ? .5 : 1));
             burst(gate,ground-22,'#fa687a');
           }
           if(radius){
             for(const ally of game.allies){
-              if(ally!==defender&&ally.hp>0&&Math.hypot(ally.x-target.x,ally.y-target.y)<radius)damageDefender(ally,damage);
+              if(ally!==defender&&ally.hp>0&&Math.hypot(ally.x-target.x,ally.y-target.y)<radius)damageDefender(ally,damage,enemy.profile);
             }
           }
           enemy.cooldown=rate||1.1;
