@@ -61,6 +61,8 @@ function loadSprite(name){
   return image;
 }
 const recruitSprites=['soldier','archer','mage','white-mage','rogue','bard','dragoon','cavalry','marksman-twin-crossbow'].map(loadSprite);
+const soldierMotionArt=loadSprite('soldier-motion-frames');
+const soldierMotionFrame={width:144,height:96,anchorX:65,anchorY:84,figureHeight:76};
 const enemySprites=new Map();
 [
   ['goblin','bow-raider','war-captain','goblin-chieftain'],
@@ -439,8 +441,18 @@ function update(dt){
       healAllies(ally,type,dt);
       continue;
     }
+    const motion=ally.type===0?(ally.soldierMotion??={stride:0,facing:1}):null;
+    if(motion){
+      motion.walking=false;
+      motion.windup=false;
+    }
     const target=nearest(ally.x,type.range,type);
+    if(motion&&target){
+      motion.facing=Math.sign(target.x-ally.x)||motion.facing;
+      motion.windup=ally.cooldown<=.14;
+    }
     if(target&&ally.cooldown<=0){
+      if(motion)motion.strikeAt=game.time;
       if(type.volley){
         const second=nearest(ally.x,type.range,type,target);
         shoot(ally.x,ally.y-23,target,type.color);
@@ -463,7 +475,17 @@ function update(dt){
     }
     if(type.move&&!target){
       const front=nearest(ally.x,Infinity,type);
-      if(front)walk(ally,front.x,type.move,dt);
+      if(front){
+        const previousX=ally.x;
+        walk(ally,front.x,type.move,dt);
+        if(motion){
+          const movement=ally.x-previousX;
+          motion.walking=movement!==0;
+          motion.stride+=Math.abs(movement);
+          motion.facing=Math.sign(movement)||motion.facing;
+          motion.windup=ally.cooldown<=.14&&Math.abs(front.x-ally.x)<=type.range+12;
+        }
+      }
     }
   }
   for(const enemy of game.enemies){
@@ -678,6 +700,21 @@ function drawFinalBoss(enemy){
   }
   ctx.restore();
 }
+function drawSoldierMotion(ally,x,y,height,correction){
+  const cell=soldierMotionFrame;
+  const motion=ally.soldierMotion;
+  const sinceStrike=game.time-(motion?.strikeAt??-Infinity);
+  const walking=Boolean(motion?.walking)&&!motion.windup&&sinceStrike>=.29;
+  const row=walking?0:1;
+  const column=walking?Math.floor(motion.stride/10)%4:
+    sinceStrike<.09?2:sinceStrike<.29?3:motion?.windup?1:0;
+  const scaleY=height/cell.figureHeight;
+  const scaleX=scaleY*correction;
+  ctx.translate(x,y);
+  if(motion?.facing===-1)ctx.scale(-1,1);
+  ctx.drawImage(soldierMotionArt,column*cell.width,row*cell.height,cell.width,cell.height,
+    -cell.anchorX*scaleX,-cell.anchorY*scaleY,cell.width*scaleX,cell.height*scaleY);
+}
 function drawRecruit(ally){
   const type=troopTypes[ally.type];
   const art=recruitSprites[ally.type];
@@ -698,7 +735,10 @@ function drawRecruit(ally){
   ctx.fillRect(x-15,type.airborne?ground-3:y-3,30,5);
   ctx.save();
   ctx.imageSmoothingEnabled=false;
-  ctx.drawImage(art,x-Math.round(width/2),y-height+bob,width,height);
+  const animated=ally.type===0&&soldierMotionArt.naturalWidth===soldierMotionFrame.width*4&&
+    soldierMotionArt.naturalHeight===soldierMotionFrame.height*2;
+  if(animated)drawSoldierMotion(ally,x,y,height,correction);
+  else ctx.drawImage(art,x-Math.round(width/2),y-height+bob,width,height);
   ctx.restore();
   if(ratio!==undefined){
     ctx.fillStyle='#211626';
