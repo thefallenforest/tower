@@ -407,7 +407,20 @@ function nearest(x,range,attacker,exclude){
 }
 function walk(ally,destination,speed,dt){
   const distance=destination-ally.x;
-  ally.x+=Math.sign(distance)*Math.min(speed*dt,Math.abs(distance));
+  const advance=Math.sign(distance)*Math.min(speed*dt,Math.abs(distance));
+  ally.x+=advance;
+  recordTravel(ally,advance);
+}
+function recordTravel(unit,advance){
+  unit.poseMoving=advance!==0;
+  if(unit.poseMoving){
+    unit.poseDistance=(unit.poseDistance||0)+Math.abs(advance);
+    unit.poseFacing=Math.sign(advance);
+  }
+}
+function prepareAction(unit,target,direction){
+  unit.actionReady=unit.cooldown<=.16;
+  if(unit.actionReady)unit.actionFacing=Math.sign(target.x-unit.x)||direction;
 }
 function healAllies(healer,type,dt){
   let wounded;
@@ -419,6 +432,7 @@ function healAllies(healer,type,dt){
     if(ally.hp>=profile.hp||Math.abs(ally.x-healer.x)>type.range)continue;
     if(!wounded||ally.hp/profile.hp<wounded.hp/troopTypes[wounded.type].hp)wounded=ally;
   }
+  if(wounded)prepareAction(healer,wounded,1);
   if(wounded&&healer.cooldown<=0){
     const amount=Math.min(type.heal,troopTypes[wounded.type].hp-wounded.hp);
     wounded.hp+=amount;
@@ -447,6 +461,8 @@ function healEnemyAllies(healer){
     if(!target||enemy.hp/enemy.profile.hp<target.hp/target.profile.hp)target=enemy;
   }
   if(!target)return;
+  prepareAction(healer,target,-1);
+  if(healer.cooldown>0)return;
   const amount=Math.min(target.profile.hp-target.hp,Math.ceil(target.profile.hp*profile.heal));
   target.hp+=amount;
   recordAction(healer,target,-1,profile);
@@ -499,6 +515,8 @@ function update(dt){
   for(const ally of game.allies){
     const type=troopTypes[ally.type];
     ally.cooldown-=dt*(type.damage&&hasBardSupport(ally)?1.2:1);
+    ally.poseMoving=false;
+    ally.actionReady=false;
     if(type.heal){
       healAllies(ally,type,dt);
       continue;
@@ -509,6 +527,7 @@ function update(dt){
       motion.windup=false;
     }
     const target=nearest(ally.x,type.range,type);
+    if(target)prepareAction(ally,target,1);
     if(motion&&target){
       motion.facing=Math.sign(target.x-ally.x)||motion.facing;
       motion.windup=ally.cooldown<=.14;
@@ -541,6 +560,7 @@ function update(dt){
       if(front){
         const previousX=ally.x;
         walk(ally,front.x,type.move,dt);
+        if(Math.abs(front.x-ally.x)<=type.range+12)prepareAction(ally,front,1);
         if(motion){
           const movement=ally.x-previousX;
           motion.walking=movement!==0;
@@ -554,12 +574,14 @@ function update(dt){
   for(const enemy of game.enemies){
     enemy.flash-=dt;
     enemy.moving=false;
+    enemy.poseMoving=false;
+    enemy.actionReady=false;
     if(enemy.hp<=0||game.frost>0)continue;
     enemy.cooldown-=dt*(enemyBardSupport(enemy)?1.2:1);
     const {range,rate,damage,shotColor,heal,fireball,spear,radius,airborne}=enemy.profile;
     const stop=gate+(range||0);
     if(heal){
-      if(enemy.cooldown<=0)healEnemyAllies(enemy);
+      if(enemy.cooldown<=.16)healEnemyAllies(enemy);
       if(enemy.x<=stop)continue;
     }else{
       const defender=game.allies.find(ally=>{
@@ -571,8 +593,9 @@ function update(dt){
         return distance<(range?range*.6:24);
       });
       if(defender||enemy.x<=stop){
+        const target=defender||{x:gate,y:ground};
+        prepareAction(enemy,target,-1);
         if(enemy.cooldown<=0){
-          const target=defender||{x:gate,y:ground};
           recordAction(enemy,target,-1,enemy.profile);
           const strike=damage*archerDamage(enemy.profile,Math.abs(enemy.x-target.x));
           if(range)shoot(enemy.x,enemy.y-23,target,shotColor,fireball,spear);
@@ -597,6 +620,7 @@ function update(dt){
     const previousX=enemy.x;
     enemy.x=Math.max(stop,enemy.x-enemy.profile.speed*dt);
     enemy.moving=true;
+    recordTravel(enemy,enemy.x-previousX);
     triggerSpikes(enemy,previousX);
   }
   game.enemies=game.enemies.filter(enemy=>enemy.hp>0);
@@ -780,17 +804,17 @@ function drawSoldierMotion(ally,x,y,height,correction){
     -cell.anchorX*scaleX,-cell.anchorY*scaleY,cell.width*scaleX,cell.height*scaleY);
 }
 const combatGestures={
-  blade:   { duration:.24, step:6,   lift:1, tilt:.11, color:'#f4d4a8' },
-  daggers: { duration:.19, step:12,  lift:2, tilt:.16, color:'#dbb7ff' },
-  charge:  { duration:.34, step:18,  lift:2, tilt:.15, color:'#c7ddff' },
-  heavy:   { duration:.37, step:10,  lift:0, tilt:.14, color:'#f7c58d' },
-  stomp:   { duration:.42, step:6,   lift:-4,tilt:.04, color:'#d7c3ab' },
-  bow:     { duration:.23, step:-4,  lift:1, tilt:-.09,color:'#ffe2a7' },
-  volley:  { duration:.28, step:-6,  lift:2, tilt:-.12,color:'#bce9df' },
-  fire:    { duration:.36, step:3,   lift:4, tilt:-.08,color:'#ff8b49' },
-  heal:    { duration:.4,  step:0,   lift:5, tilt:-.07,color:'#a3f1ac' },
-  song:    { duration:.38, step:1,   lift:3, tilt:.12, color:'#f0b965' },
-  spear:   { duration:.34, step:9,   lift:-9,tilt:.19, color:'#a9deff' }
+  blade:   { duration:.24, step:6,   lift:1, color:'#f4d4a8' },
+  daggers: { duration:.19, step:12,  lift:2, color:'#dbb7ff' },
+  charge:  { duration:.34, step:18,  lift:2, color:'#c7ddff' },
+  heavy:   { duration:.37, step:10,  lift:0, color:'#f7c58d' },
+  stomp:   { duration:.42, step:6,   lift:-4, color:'#d7c3ab' },
+  bow:     { duration:.23, step:-4,  lift:1,color:'#ffe2a7' },
+  volley:  { duration:.28, step:-6,  lift:2,color:'#bce9df' },
+  fire:    { duration:.36, step:3,   lift:4,color:'#ff8b49' },
+  heal:    { duration:.4,  step:0,   lift:5,color:'#a3f1ac' },
+  song:    { duration:.38, step:1,   lift:3, color:'#f0b965' },
+  spear:   { duration:.34, step:9,   lift:-9, color:'#a9deff' }
 };
 function recordAction(unit,target,defaultDirection,profile){
   unit.actionAt=game.time;
@@ -809,24 +833,85 @@ function combatGesture(profile){
   if(profile.sprite==='elephant')return 'stomp';
   return profile.scale?'heavy':'blade';
 }
-function drawGestureArt(unit,profile,art,x,y,width,height,bob,artDirection){
-  const kind=combatGesture(profile);
-  const gesture=combatGestures[kind];
+const footPoses=[[1,0],[.16,1],[-1,0],[-.16,-1]];
+// Each action moves the torso and weapon through a ready, release, and return pose.
+const actionPoses={
+  blade:  [-.07,.19,.04],
+  daggers:[-.11,.23,.08],
+  charge: [-.03,.16,.06],
+  heavy:  [-.14,.19,.07],
+  stomp:  [-.03,.065,.02],
+  bow:    [-.08,.07,-.025],
+  volley: [-.12,.10,-.04],
+  fire:   [-.045,.16,.04],
+  heal:   [-.035,.10,.025],
+  song:   [-.08,.13,.045],
+  spear:  [-.065,.22,.05]
+};
+function spritePose(unit,profile,kind,artDirection,frozen){
   const elapsed=game.time-(unit.actionAt??-Infinity);
-  const active=elapsed>=0&&elapsed<gesture.duration;
-  if(!active){
-    ctx.drawImage(art,x-Math.round(width/2),y-height+bob,width,height);
+  const duration=combatGestures[kind].duration;
+  const action=!frozen&&elapsed>=0&&elapsed<duration;
+  const windup=!frozen&&!action&&unit.actionReady;
+  const stage=windup?0:elapsed<duration*.42?1:2;
+  const moving=!frozen&&unit.poseMoving;
+  const flapping=!frozen&&profile.airborne&&game.state!=='ready';
+  const strideLength=profile.mounted?66:profile.sprite==='elephant'?74:kind==='daggers'?33:41;
+  const footFrame=Math.floor((unit.poseDistance||0)*4/strideLength)%4;
+  const [swing,lift]=moving&&!profile.airborne?footPoses[footFrame]:[0,0];
+  const wing=flapping?Math.sin(game.time*13):0;
+  const facing=(action||windup?unit.actionFacing:unit.poseFacing)||artDirection;
+  return {action,windup,elapsed,duration,facing,swing,lift,wing,
+    lean:action||windup?actionPoses[kind][stage]:0};
+}
+function drawPosedSprite(art,x,y,width,height,profile,pose,artDirection){
+  const {facing,swing,lift,wing,lean}=pose;
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.scale(facing===artDirection?1:-1,1);
+  if(!swing&&!lift&&!wing&&!lean){
+    ctx.drawImage(art,-Math.round(width/2),-height,width,height);
+    ctx.restore();
     return;
   }
-  const progress=elapsed/gesture.duration;
-  const intensity=1-progress;
-  const direction=unit.actionFacing||artDirection;
-  ctx.save();
-  ctx.translate(x+direction*gesture.step*intensity,y+bob-gesture.lift*intensity);
-  ctx.rotate(direction*gesture.tilt*intensity);
-  ctx.scale(direction===artDirection?1:-1,1);
-  ctx.drawImage(art,-Math.round(width/2),-height,width,height);
+  const bands=8;
+  const sourceWidth=art.naturalWidth;
+  const sourceHeight=art.naturalHeight;
+  const quadruped=profile.mounted||profile.sprite==='elephant';
+  const groundGait=quadruped?1.30:1;
+  for(let row=0;row<bands;row++){
+    const from=Math.floor(sourceHeight*row/bands);
+    const to=Math.floor(sourceHeight*(row+1)/bands);
+    const sections=row>=5&&swing?(quadruped?4:2):1;
+    const upper=1-row/bands;
+    const strideAmount=Math.max(0,(row-4)/3);
+    for(let column=0;column<sections;column++){
+      const left=Math.floor(sourceWidth*column/sections);
+      const right=Math.floor(sourceWidth*(column+1)/sections);
+      const leg=sections===4?[1,-1,-1,1][column]:sections===2?(column===0?-1:1):0;
+      const strideOffset=leg*swing*strideAmount*height*.115*groundGait;
+      const reach=artDirection*lean*height*upper;
+      const liftOffset=Math.max(0,leg*lift)*strideAmount*height*.075;
+      const wingOffset=wing*upper*height*.085;
+      const bodyBob=(Math.abs(lift)*-1.3+wing*2.3)*upper;
+      const dy=-height+from*height/sourceHeight-liftOffset+wingOffset+bodyBob;
+      ctx.drawImage(art,left,from,right-left,to-from,
+        -width/2+left*width/sourceWidth+strideOffset+reach,dy,
+        (right-left)*width/sourceWidth,(to-from)*height/sourceHeight+.45);
+    }
+  }
   ctx.restore();
+}
+function drawGestureArt(unit,profile,art,x,y,width,height,artDirection,frozen=false){
+  const kind=combatGesture(profile);
+  const gesture=combatGestures[kind];
+  const pose=spritePose(unit,profile,kind,artDirection,frozen);
+  const pulse=pose.action?1-pose.elapsed/pose.duration:0;
+  const direction=pose.facing;
+  drawPosedSprite(art,x+direction*gesture.step*pulse,y-gesture.lift*pulse,width,height,profile,pose,artDirection);
+  if(!pose.action)return;
+  const progress=pose.elapsed/pose.duration;
+  const intensity=1-progress;
 
   ctx.save();
   ctx.translate(x,y);
@@ -889,7 +974,6 @@ function drawRecruit(ally){
   const width=Math.round(height*art.naturalWidth/art.naturalHeight*correction);
   const x=Math.round(ally.x);
   const y=Math.round(ally.y);
-  const bob=moving?Math.round(Math.sin(game.time*(type.airborne?6:14)+x/17)*(type.airborne?6:2)):0;
   ctx.fillStyle='#08051199';
   ctx.fillRect(x-15,type.airborne?ground-3:y-3,30,5);
   ctx.save();
@@ -897,7 +981,7 @@ function drawRecruit(ally){
   const animated=ally.type===0&&soldierMotionArt.naturalWidth===soldierMotionFrame.width*4&&
     soldierMotionArt.naturalHeight===soldierMotionFrame.height*2;
   if(animated)drawSoldierMotion(ally,x,y,height,correction);
-  else drawGestureArt(ally,type,art,x,y,width,height,bob,1);
+  else drawGestureArt(ally,type,art,x,y,width,height,1);
   ctx.restore();
   if(ratio!==undefined){
     ctx.fillStyle='#211626';
@@ -911,8 +995,6 @@ function drawEnemyArt(enemy,art){
   const height=Math.round((profile.airborne?56:44)*(profile.scale||1));
   const width=Math.round(height*art.naturalWidth/art.naturalHeight);
   const frozen=game.frost>0;
-  const moving=enemy.moving&&!frozen&&game.state==='active';
-  const bob=moving?Math.round(Math.sin(game.time*12+enemy.x/21)*2):0;
   const x=Math.round(enemy.x);
   const y=Math.round(enemy.y);
   ctx.save();
@@ -921,7 +1003,7 @@ function drawEnemyArt(enemy,art){
   ctx.imageSmoothingEnabled=false;
   if(frozen)ctx.filter='sepia(.6) hue-rotate(135deg) saturate(1.5)';
   else if(enemy.flash>0)ctx.filter='brightness(1.65)';
-  drawGestureArt(enemy,profile,art,x,y,width,height,bob,-1);
+  drawGestureArt(enemy,profile,art,x,y,width,height,-1,frozen);
   ctx.restore();
   if(!enemy.boss){
     const x=Math.round(enemy.x)-15;
