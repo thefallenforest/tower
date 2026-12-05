@@ -94,7 +94,7 @@ let game, market = 'troops', last = 0, lootTimer;
 const stageTracks=['goblin-raid','ossuary-march','black-vanguard'];
 const stageMusic=get('stage-music');
 const soundMenu=get('sound-menu');
-const soundLevels={music:48,attack:55};
+const soundLevels={music:4,attack:5};
 let playingTrack;
 let resumeAfterSound=false;
 try{

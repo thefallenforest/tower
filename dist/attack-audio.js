@@ -18,7 +18,7 @@ const attackAudio = (() => {
   const lastSound=new Map();
   let audio;
   let mix;
-  let volume=.55;
+  let volume=.05;
 
   function synthesize(layers){
     const rate=audio.sampleRate;
