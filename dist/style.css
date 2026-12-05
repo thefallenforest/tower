@@ -26,3 +26,7 @@
 #loot-label{background:#201326f5;padding:4px 9px;border-radius:4px;font:700 14px var(--title)}
 #traps{margin-top:14px}
 #traps .icon{font-size:17px;color:#e5bd8f;letter-spacing:-.13em}
+
+.game-controls{margin-left:auto;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px}
+.game-controls button{white-space:nowrap}
+@media(max-width:570px){.game-controls button{font-size:11px;padding:6px 7px}}

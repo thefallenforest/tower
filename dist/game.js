@@ -91,8 +91,34 @@ const ground = 390;
 const spikeCantrip={cost:35, damage:18, charges:6};
 const spikeSlots=[gate+310,gate+410,gate+510,gate+610];
 let game, market = 'troops', last = 0, lootTimer;
+const stageTracks=['goblin-raid','ossuary-march','black-vanguard'];
+const stageMusic=get('stage-music');
+stageMusic.volume=.48;
+let musicEnabled=true;
+let playingTrack;
+function syncStageMusic(){
+  const playing=game.state==='active'||atIntermission();
+  if(!musicEnabled||!playing){
+    stageMusic.pause();
+    return;
+  }
+  const track=stageTracks[game.stage];
+  if(track!==playingTrack){
+    stageMusic.pause();
+    playingTrack=track;
+    stageMusic.src=`music/${track}.mp3`;
+  }
+  if(stageMusic.paused)stageMusic.play().catch(()=>{});
+}
+get('music-toggle').onclick=()=>{
+  musicEnabled=!musicEnabled;
+  get('music-toggle').textContent=musicEnabled?'Music on':'Music off';
+  get('music-toggle').setAttribute('aria-pressed',String(musicEnabled));
+  syncStageMusic();
+};
 function reset(){
   clearTimeout(lootTimer);
+  playingTrack=undefined;
   get('loot-popup').hidden=true;
   game = { hp:100, gold:100, stage:0, wave:0, state:'ready', training:0, inventory:shopItems.map(()=>0), lastDrop:'', traps:[], enemies:[], allies:[], shots:[], particles:[], tower:0, towerSide:0, spawn:0, pending:[], rosterBag:[], next:0, frost:0, ward:0, fury:0, time:0, nextCoin:5, message:'Towers fire automatically', feedback:0 };
   refresh();
@@ -120,6 +146,7 @@ function refresh(){
   get('shop-continue').textContent=get('start').textContent;
   renderInventory();
   renderHud();
+  syncStageMusic();
 }
 function renderHud(){
   get('hp').textContent=`${Math.ceil(game.hp)} / 100`;
@@ -363,6 +390,7 @@ function healAllies(healer,type,dt){
   if(wounded&&healer.cooldown<=0){
     const amount=Math.min(type.heal,troopTypes[wounded.type].hp-wounded.hp);
     wounded.hp+=amount;
+    recordAction(healer,wounded,1);
     burst(wounded.x,wounded.y-12,'#baf1a9',`+${Math.ceil(amount)} HP`);
     healer.cooldown=type.rate;
   }
@@ -389,6 +417,7 @@ function healEnemyAllies(healer){
   if(!target)return;
   const amount=Math.min(target.profile.hp-target.hp,Math.ceil(target.profile.hp*profile.heal));
   target.hp+=amount;
+  recordAction(healer,target,-1);
   burst(target.x,target.y-14,'#9ada91',`+${amount} HP`);
   healer.cooldown=profile.rate;
 }
@@ -452,6 +481,7 @@ function update(dt){
       motion.windup=ally.cooldown<=.14;
     }
     if(target&&ally.cooldown<=0){
+      recordAction(ally,target,1);
       if(motion)motion.strikeAt=game.time;
       if(type.volley){
         const second=nearest(ally.x,type.range,type,target);
@@ -510,6 +540,7 @@ function update(dt){
       if(defender||enemy.x<=stop){
         if(enemy.cooldown<=0){
           const target=defender||{x:gate,y:ground};
+          recordAction(enemy,target,-1);
           const strike=damage*archerDamage(enemy.profile,Math.abs(enemy.x-target.x));
           if(range)shoot(enemy.x,enemy.y-23,target,shotColor,fireball,spear);
           if(defender){
@@ -715,6 +746,100 @@ function drawSoldierMotion(ally,x,y,height,correction){
   ctx.drawImage(soldierMotionArt,column*cell.width,row*cell.height,cell.width,cell.height,
     -cell.anchorX*scaleX,-cell.anchorY*scaleY,cell.width*scaleX,cell.height*scaleY);
 }
+const combatGestures={
+  blade:   { duration:.24, step:6,   lift:1, tilt:.11, color:'#f4d4a8' },
+  daggers: { duration:.19, step:12,  lift:2, tilt:.16, color:'#dbb7ff' },
+  charge:  { duration:.34, step:18,  lift:2, tilt:.15, color:'#c7ddff' },
+  heavy:   { duration:.37, step:10,  lift:0, tilt:.14, color:'#f7c58d' },
+  stomp:   { duration:.42, step:6,   lift:-4,tilt:.04, color:'#d7c3ab' },
+  bow:     { duration:.23, step:-4,  lift:1, tilt:-.09,color:'#ffe2a7' },
+  volley:  { duration:.28, step:-6,  lift:2, tilt:-.12,color:'#bce9df' },
+  fire:    { duration:.36, step:3,   lift:4, tilt:-.08,color:'#ff8b49' },
+  heal:    { duration:.4,  step:0,   lift:5, tilt:-.07,color:'#a3f1ac' },
+  song:    { duration:.38, step:1,   lift:3, tilt:.12, color:'#f0b965' },
+  spear:   { duration:.34, step:9,   lift:-9,tilt:.19, color:'#a9deff' }
+};
+function recordAction(unit,target,defaultDirection){
+  unit.actionAt=game.time;
+  unit.actionFacing=Math.sign(target.x-unit.x)||defaultDirection;
+}
+function combatGesture(profile){
+  if(profile.heal)return 'heal';
+  if(profile.aura)return 'song';
+  if(profile.fireball)return 'fire';
+  if(profile.airborne)return 'spear';
+  if(profile.volley)return 'volley';
+  if(profile.archer)return 'bow';
+  if(profile.dodge)return 'daggers';
+  if(profile.mounted)return 'charge';
+  if(profile.sprite==='elephant')return 'stomp';
+  return profile.scale?'heavy':'blade';
+}
+function drawGestureArt(unit,profile,art,x,y,width,height,bob,artDirection){
+  const kind=combatGesture(profile);
+  const gesture=combatGestures[kind];
+  const elapsed=game.time-(unit.actionAt??-Infinity);
+  const active=elapsed>=0&&elapsed<gesture.duration;
+  if(!active){
+    ctx.drawImage(art,x-Math.round(width/2),y-height+bob,width,height);
+    return;
+  }
+  const progress=elapsed/gesture.duration;
+  const intensity=1-progress;
+  const direction=unit.actionFacing||artDirection;
+  ctx.save();
+  ctx.translate(x+direction*gesture.step*intensity,y+bob-gesture.lift*intensity);
+  ctx.rotate(direction*gesture.tilt*intensity);
+  ctx.scale(direction===artDirection?1:-1,1);
+  ctx.drawImage(art,-Math.round(width/2),-height,width,height);
+  ctx.restore();
+
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.scale(direction,1);
+  ctx.globalAlpha=.85*intensity;
+  ctx.lineWidth=kind==='heavy'||kind==='charge'?3:2;
+  ctx.strokeStyle=gesture.color;
+  ctx.fillStyle=gesture.color;
+  const impact=-height*.46;
+  if(['blade','daggers','charge','heavy'].includes(kind)){
+    const reach=height*(kind==='charge'?.69:kind==='heavy'?.62:.52);
+    ctx.beginPath();
+    ctx.moveTo(8,impact-height*.34);
+    ctx.quadraticCurveTo(reach+19,impact-2,reach*.55,impact+height*.27);
+    if(kind==='daggers'){
+      ctx.moveTo(16,impact-height*.16);
+      ctx.lineTo(reach+9,impact+3);
+    }
+    ctx.stroke();
+  }else if(kind==='bow'||kind==='volley'||kind==='spear'){
+    ctx.beginPath();
+    ctx.moveTo(12,impact);
+    ctx.lineTo(30+progress*16,impact+(kind==='spear'?17:0));
+    if(kind==='volley'){
+      ctx.moveTo(13,impact+6);
+      ctx.lineTo(37+progress*16,impact+6);
+    }
+    ctx.stroke();
+  }else if(kind==='stomp'||kind==='song'){
+    ctx.beginPath();
+    ctx.ellipse(0,kind==='stomp'?-2:impact,13+progress*height*.8,3+progress*12,0,0,2*Math.PI);
+    ctx.stroke();
+    if(kind==='song'){
+      ctx.font='bold 19px system-ui';
+      ctx.fillText('♫',16+progress*8,impact-12-progress*16);
+    }
+  }else{
+    const point=kind==='heal'?0:height*.36;
+    for(const [dx,dy] of [[-8,-4],[8,-10],[2,4]]){
+      const px=point+dx*(1+progress);
+      const py=impact+dy-progress*21;
+      ctx.fillRect(px-1,py-4,3,8);
+      ctx.fillRect(px-4,py-1,9,3);
+    }
+  }
+  ctx.restore();
+}
 function drawRecruit(ally){
   const type=troopTypes[ally.type];
   const art=recruitSprites[ally.type];
@@ -738,7 +863,7 @@ function drawRecruit(ally){
   const animated=ally.type===0&&soldierMotionArt.naturalWidth===soldierMotionFrame.width*4&&
     soldierMotionArt.naturalHeight===soldierMotionFrame.height*2;
   if(animated)drawSoldierMotion(ally,x,y,height,correction);
-  else ctx.drawImage(art,x-Math.round(width/2),y-height+bob,width,height);
+  else drawGestureArt(ally,type,art,x,y,width,height,bob,1);
   ctx.restore();
   if(ratio!==undefined){
     ctx.fillStyle='#211626';
@@ -754,15 +879,15 @@ function drawEnemyArt(enemy,art){
   const frozen=game.frost>0;
   const moving=enemy.moving&&!frozen&&game.state==='active';
   const bob=moving?Math.round(Math.sin(game.time*12+enemy.x/21)*2):0;
-  const attacking=!enemy.moving&&!frozen&&enemy.cooldown>(profile.rate||1.1)-.22;
+  const x=Math.round(enemy.x);
+  const y=Math.round(enemy.y);
   ctx.save();
-  ctx.translate(Math.round(enemy.x)-(attacking?4:0),Math.round(enemy.y));
   ctx.fillStyle='#08051199';
-  ctx.fillRect(-width*.33,profile.airborne?ground-enemy.y-3:-3,width*.66,5);
+  ctx.fillRect(x-width*.33,profile.airborne?ground-3:y-3,width*.66,5);
   ctx.imageSmoothingEnabled=false;
   if(frozen)ctx.filter='sepia(.6) hue-rotate(135deg) saturate(1.5)';
   else if(enemy.flash>0)ctx.filter='brightness(1.65)';
-  ctx.drawImage(art,-Math.round(width/2),-height+bob,width,height);
+  drawGestureArt(enemy,profile,art,x,y,width,height,bob,-1);
   ctx.restore();
   if(!enemy.boss){
     const x=Math.round(enemy.x)-15;

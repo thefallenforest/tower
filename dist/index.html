@@ -8,8 +8,9 @@
 <script defer src="game.js"></script>
 </head>
 <body>
+<audio id="stage-music" loop preload="none"></audio>
 <main>
-<header><div class="crest">♜</div><div><h1>Blackthorn Keep</h1><p>THE THREE NIGHTS OF SIEGE</p></div><button id="pause" class="small" disabled>Ⅱ &nbsp; Pause</button></header>
+<header><div class="crest">♜</div><div><h1>Blackthorn Keep</h1><p>THE THREE NIGHTS OF SIEGE</p></div><div class="game-controls"><button id="music-toggle" aria-pressed="true">Music on</button><button id="pause" disabled>Ⅱ &nbsp; Pause</button></div></header>
 <nav aria-label="Siege stages" id="stages"></nav>
 <section id="battlefield" class="field" aria-label="Battlefield">
 <canvas id="battle" width="1200" height="465"></canvas>
