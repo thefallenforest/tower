@@ -93,12 +93,27 @@ const spikeSlots=[gate+310,gate+410,gate+510,gate+610];
 let game, market = 'troops', last = 0, lootTimer;
 const stageTracks=['goblin-raid','ossuary-march','black-vanguard'];
 const stageMusic=get('stage-music');
-stageMusic.volume=.48;
-let musicEnabled=true;
+const soundMenu=get('sound-menu');
+const soundLevels={music:48,attack:55};
 let playingTrack;
+let resumeAfterSound=false;
+try{
+  const saved=JSON.parse(localStorage.getItem('blackthorn-sound'));
+  for(const kind of Object.keys(soundLevels)){
+    if(Number.isFinite(saved?.[kind])&&saved[kind]>=0&&saved[kind]<=100)soundLevels[kind]=saved[kind];
+  }
+}catch{}
+function applySoundLevels(){
+  for(const [kind,value] of Object.entries(soundLevels)){
+    get(`${kind}-volume`).value=value;
+    get(`${kind}-level`).textContent=`${value}%`;
+  }
+  stageMusic.volume=soundLevels.music/100;
+  attackAudio.setVolume(soundLevels.attack/100);
+}
 function syncStageMusic(){
-  const playing=game.state==='active'||atIntermission();
-  if(!musicEnabled||!playing){
+  const playing=game.state==='active'||atIntermission()||soundMenu.open;
+  if(!soundLevels.music||!playing){
     stageMusic.pause();
     return;
   }
@@ -110,12 +125,28 @@ function syncStageMusic(){
   }
   if(stageMusic.paused)stageMusic.play().catch(()=>{});
 }
-get('music-toggle').onclick=()=>{
-  musicEnabled=!musicEnabled;
-  get('music-toggle').textContent=musicEnabled?'Music on':'Music off';
-  get('music-toggle').setAttribute('aria-pressed',String(musicEnabled));
-  syncStageMusic();
+for(const kind of Object.keys(soundLevels)){
+  get(`${kind}-volume`).oninput=event=>{
+    soundLevels[kind]=Number(event.target.value);
+    applySoundLevels();
+    try{localStorage.setItem('blackthorn-sound',JSON.stringify(soundLevels));}catch{}
+    syncStageMusic();
+  };
+}
+get('sound-open').onclick=()=>{
+  attackAudio.unlock();
+  resumeAfterSound=game.state==='active';
+  if(resumeAfterSound)game.state='paused';
+  soundMenu.showModal();
+  refresh();
 };
+soundMenu.addEventListener('close',()=>{
+  if(resumeAfterSound)game.state='active';
+  resumeAfterSound=false;
+  refresh();
+});
+get('attack-preview').onclick=()=>attackAudio.unlock().then(()=>attackAudio.play('blade',true));
+applySoundLevels();
 function reset(){
   clearTimeout(lootTimer);
   playingTrack=undefined;
@@ -300,6 +331,7 @@ function startWave(){
 }
 get('start').onclick=()=>{
   if(game.state==='lost'||game.state==='victory'){reset();selectMarket('troops');return;}
+  attackAudio.unlock();
   if(game.state==='ready')startWave();
   game.state='active';
   refresh();
@@ -314,7 +346,7 @@ function togglePause(){
   refresh();
 }
 get('pause').onclick=togglePause;
-window.addEventListener('keydown',event=>{if(event.code==='Escape')togglePause();});
+window.addEventListener('keydown',event=>{if(event.code==='Escape'&&!soundMenu.open)togglePause();});
 function dodges(unit,chance){
   if(!chance||Math.random()>=chance)return false;
   burst(unit.x,unit.y-12,'#d8b5ff','Dodge');
@@ -390,7 +422,7 @@ function healAllies(healer,type,dt){
   if(wounded&&healer.cooldown<=0){
     const amount=Math.min(type.heal,troopTypes[wounded.type].hp-wounded.hp);
     wounded.hp+=amount;
-    recordAction(healer,wounded,1);
+    recordAction(healer,wounded,1,type);
     burst(wounded.x,wounded.y-12,'#baf1a9',`+${Math.ceil(amount)} HP`);
     healer.cooldown=type.rate;
   }
@@ -417,7 +449,7 @@ function healEnemyAllies(healer){
   if(!target)return;
   const amount=Math.min(target.profile.hp-target.hp,Math.ceil(target.profile.hp*profile.heal));
   target.hp+=amount;
-  recordAction(healer,target,-1);
+  recordAction(healer,target,-1,profile);
   burst(target.x,target.y-14,'#9ada91',`+${amount} HP`);
   healer.cooldown=profile.rate;
 }
@@ -459,6 +491,7 @@ function update(dt){
   if(towerTarget&&game.tower===0){
     const tower=game.towerSide++%2===0?[255,175]:[84,104];
     shoot(...tower,towerTarget,'#ffd99b');
+    attackAudio.play('tower');
     hit(towerTarget,5*power*archerDamage(towerArcher,Math.abs(towerTarget.x-gate)),towerArcher);
     game.tower=.7;
   }
@@ -481,7 +514,7 @@ function update(dt){
       motion.windup=ally.cooldown<=.14;
     }
     if(target&&ally.cooldown<=0){
-      recordAction(ally,target,1);
+      recordAction(ally,target,1,type);
       if(motion)motion.strikeAt=game.time;
       if(type.volley){
         const second=nearest(ally.x,type.range,type,target);
@@ -540,7 +573,7 @@ function update(dt){
       if(defender||enemy.x<=stop){
         if(enemy.cooldown<=0){
           const target=defender||{x:gate,y:ground};
-          recordAction(enemy,target,-1);
+          recordAction(enemy,target,-1,enemy.profile);
           const strike=damage*archerDamage(enemy.profile,Math.abs(enemy.x-target.x));
           if(range)shoot(enemy.x,enemy.y-23,target,shotColor,fireball,spear);
           if(defender){
@@ -759,9 +792,10 @@ const combatGestures={
   song:    { duration:.38, step:1,   lift:3, tilt:.12, color:'#f0b965' },
   spear:   { duration:.34, step:9,   lift:-9,tilt:.19, color:'#a9deff' }
 };
-function recordAction(unit,target,defaultDirection){
+function recordAction(unit,target,defaultDirection,profile){
   unit.actionAt=game.time;
   unit.actionFacing=Math.sign(target.x-unit.x)||defaultDirection;
+  attackAudio.play(combatGesture(profile));
 }
 function combatGesture(profile){
   if(profile.heal)return 'heal';

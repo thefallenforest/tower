@@ -30,3 +30,11 @@
 .game-controls{margin-left:auto;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px}
 .game-controls button{white-space:nowrap}
 @media(max-width:570px){.game-controls button{font-size:11px;padding:6px 7px}}
+
+#sound-menu{width:min(420px,calc(100% - 30px));background:#1c1425;color:var(--ink);border:1px solid #765473;border-radius:8px;padding:22px;box-shadow:0 15px 58px #000a}
+#sound-menu::backdrop{background:#0c0912bc}
+#sound-menu h2{font:700 25px var(--title);margin:0 0 18px}
+.sound-level{display:grid;grid-template-columns:1fr auto;gap:6px;margin:0 0 17px;font-size:15px}
+.sound-level output{color:var(--gold);font-variant-numeric:tabular-nums}
+.sound-level input{grid-column:1/-1;width:100%;margin:0;accent-color:#d7a769}
+.sound-actions{display:flex;justify-content:space-between;gap:8px;margin-top:21px}

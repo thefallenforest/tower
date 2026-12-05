@@ -5,12 +5,21 @@
 <meta name="description" content="Defend Blackthorn Keep through three nights of siege.">
 <title>Blackthorn Keep</title>
 <link rel="stylesheet" href="style.css">
+<script defer src="attack-audio.js"></script>
 <script defer src="game.js"></script>
 </head>
 <body>
 <audio id="stage-music" loop preload="none"></audio>
+<dialog id="sound-menu" aria-labelledby="sound-title">
+<form method="dialog">
+<h2 id="sound-title">Sound</h2>
+<div class="sound-level"><label for="music-volume">Background music</label><output id="music-level" for="music-volume">48%</output><input id="music-volume" type="range" min="0" max="100" value="48"></div>
+<div class="sound-level"><label for="attack-volume">Attack sounds</label><output id="attack-level" for="attack-volume">55%</output><input id="attack-volume" type="range" min="0" max="100" value="55"></div>
+<div class="sound-actions"><button id="attack-preview" type="button">Test attack sound</button><button class="primary" type="submit">Done</button></div>
+</form>
+</dialog>
 <main>
-<header><div class="crest">♜</div><div><h1>Blackthorn Keep</h1><p>THE THREE NIGHTS OF SIEGE</p></div><div class="game-controls"><button id="music-toggle" aria-pressed="true">Music on</button><button id="pause" disabled>Ⅱ &nbsp; Pause</button></div></header>
+<header><div class="crest">♜</div><div><h1>Blackthorn Keep</h1><p>THE THREE NIGHTS OF SIEGE</p></div><div class="game-controls"><button id="sound-open" aria-haspopup="dialog">♫ &nbsp; Sound</button><button id="pause" disabled>Ⅱ &nbsp; Pause</button></div></header>
 <nav aria-label="Siege stages" id="stages"></nav>
 <section id="battlefield" class="field" aria-label="Battlefield">
 <canvas id="battle" width="1200" height="465"></canvas>
